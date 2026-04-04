@@ -1,6 +1,8 @@
 package com.github.kangwooc.dbmlplugin.lang.navigation
 
 import com.github.kangwooc.dbmlplugin.lang.psi.DBMLTableDecl
+import com.github.kangwooc.dbmlplugin.lang.psi.DBMLTableRef
+import com.intellij.psi.PsiReference
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
@@ -19,17 +21,14 @@ class DBMLNavigationTest : BasePlatformTestCase() {
             Ref: posts.user_id > <caret>users.id
         """.trimIndent())
 
-        val element = myFixture.file.findElementAt(myFixture.caretOffset)
-        assertNotNull("Should find element at caret", element)
-        
-        val reference = element?.parent?.reference
-        if (reference != null) {
-            val resolved = reference.resolve()
-            assertNotNull("Should resolve table reference", resolved)
-            
-            val table = PsiTreeUtil.getParentOfType(resolved, DBMLTableDecl::class.java)
-            assertEquals("Should resolve to users table", "users", table?.name)
-        }
+        val reference = referenceAtCaret()
+        assertNotNull("Should find reference at caret", reference)
+
+        val resolved = reference!!.resolve()
+        assertNotNull("Should resolve table reference", resolved)
+
+        val table = PsiTreeUtil.getParentOfType(resolved, DBMLTableDecl::class.java) ?: resolved as? DBMLTableDecl
+        assertEquals("Should resolve to users table", "users", table?.name)
     }
 
     fun `test go to table declaration from column ref`() {
@@ -43,18 +42,15 @@ class DBMLNavigationTest : BasePlatformTestCase() {
             }
         """.trimIndent())
 
-        val element = myFixture.file.findElementAt(myFixture.caretOffset)
-        assertNotNull("Should find element at caret", element)
-        
-        val reference = element?.parent?.reference ?: element?.reference
-        if (reference != null) {
-            val resolved = reference.resolve()
-            if (resolved != null) {
-                val table = PsiTreeUtil.getParentOfType(resolved, DBMLTableDecl::class.java) ?: resolved as? DBMLTableDecl
-                assertNotNull("Should resolve to a table", table)
-                assertEquals("Should resolve to users table", "users", table?.name)
-            }
-        }
+        val reference = referenceAtCaret()
+        assertNotNull("Should find inline reference at caret", reference)
+
+        val resolved = reference!!.resolve()
+        assertNotNull("Inline reference should resolve", resolved)
+
+        val table = PsiTreeUtil.getParentOfType(resolved, DBMLTableDecl::class.java) ?: resolved as? DBMLTableDecl
+        assertNotNull("Should resolve to a table", table)
+        assertEquals("Should resolve to users table", "users", table?.name)
     }
 
     fun `test table reference provides completion variants`() {
@@ -111,5 +107,10 @@ class DBMLNavigationTest : BasePlatformTestCase() {
         assertEquals("Should find 2 tables", 2, tableNames.size)
         assertTrue("Should contain users", tableNames.contains("users"))
         assertTrue("Should contain posts", tableNames.contains("posts"))
+    }
+
+    private fun referenceAtCaret(): PsiReference? {
+        val leaf = myFixture.file.findElementAt(myFixture.caretOffset) ?: return null
+        return PsiTreeUtil.getParentOfType(leaf, DBMLTableRef::class.java)?.reference ?: leaf.reference
     }
 }

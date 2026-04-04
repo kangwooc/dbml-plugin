@@ -116,4 +116,32 @@ class DBMLRenameTest : BasePlatformTestCase() {
         val renamedColumn = columns.find { it.name == "user_id" }
         assertNotNull("Column should be renamed to 'user_id'", renamedColumn)
     }
+
+    fun `test rename table updates standalone and inline references`() {
+        myFixture.configureByText("test.dbml", """
+            Table <caret>users {
+              id int [pk]
+            }
+
+            Table posts {
+              user_id int [ref: > users.id]
+            }
+
+            Ref: posts.user_id > users.id
+        """.trimIndent())
+
+        myFixture.renameElementAtCaret("accounts")
+
+        myFixture.checkResult("""
+            Table accounts {
+              id int [pk]
+            }
+
+            Table posts {
+              user_id int [ref: > accounts.id]
+            }
+
+            Ref: posts.user_id > accounts.id
+        """.trimIndent())
+    }
 }

@@ -21,5 +21,6 @@ object DBMLElementTypes {
     val INDEXES_BLOCK = DBMLElementType("INDEXES_BLOCK")
     val INDEX_DEF = DBMLElementType("INDEX_DEF")
     val PRIMARY_KEY_BLOCK = DBMLElementType("PRIMARY_KEY_BLOCK")
+    val TABLE_REF = DBMLElementType("TABLE_REF")
     val UNKNOWN_STMT = DBMLElementType("UNKNOWN_STMT")
 }

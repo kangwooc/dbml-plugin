@@ -35,14 +35,24 @@
                 displayName="Validate DBML table sections"
                 enabledByDefault="true"
                 implementationClass="com.github.kangwooc.dbmlplugin.lang.inspection.DBMLTableStructureInspection"/>
+        <localInspection
+                language="DBML"
+                groupPath="DBML"
+                shortName="DBMLUnresolvedTableReference"
+                displayName="Resolve DBML table references"
+                enabledByDefault="true"
+                implementationClass="com.github.kangwooc.dbmlplugin.lang.inspection.DBMLUnresolvedTableReferenceInspection"/>
+        <localInspection
+                language="DBML"
+                groupPath="DBML"
+                shortName="DBMLDuplicateTableName"
+                displayName="Detect duplicate DBML declaration names"
+                enabledByDefault="true"
+                implementationClass="com.github.kangwooc.dbmlplugin.lang.inspection.DBMLDuplicateTableNameInspection"/>
 
         <codeInsight.lineMarkerProvider
                 language="DBML"
                 implementationClass="com.github.kangwooc.dbmlplugin.lang.annotator.DBMLColorAnnotator"/>
-
-        <psi.referenceContributor
-                language="DBML"
-                implementation="com.github.kangwooc.dbmlplugin.lang.reference.DBMLReferenceContributor"/>
 
         <renamePsiElementProcessor
                 implementation="com.github.kangwooc.dbmlplugin.lang.refactoring.DBMLRenameProcessor"/>

@@ -44,6 +44,7 @@ class DBMLParserDefinition : ParserDefinition {
         DBMLElementTypes.INDEXES_BLOCK -> DBMLIndexesBlock(node)
         DBMLElementTypes.INDEX_DEF -> DBMLIndexDef(node)
         DBMLElementTypes.PRIMARY_KEY_BLOCK -> DBMLPrimaryKeyBlock(node)
+        DBMLElementTypes.TABLE_REF -> DBMLTableRef(node)
         DBMLElementTypes.UNKNOWN_STMT -> DBMLUnknownStatement(node)
         else -> DBMLStatement(node)
     }

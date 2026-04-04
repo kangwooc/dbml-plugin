@@ -3,24 +3,30 @@ package com.github.kangwooc.dbmlplugin.lang.psi
 import com.intellij.extapi.psi.ASTWrapperPsiElement
 import com.intellij.lang.ASTNode
 import com.intellij.psi.PsiElement
+import com.intellij.psi.PsiReference
+import com.intellij.openapi.util.TextRange
 import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
 
 open class DBMLStatement(node: ASTNode) : ASTWrapperPsiElement(node)
 
+private fun ASTNode.findNamedIdentifierAfterKeyword(): ASTNode? {
+    val keywords = getChildren(TokenSet.create(DBMLTokenTypes.KEYWORD))
+    if (keywords.isEmpty()) return null
+
+    var nextSibling: ASTNode? = keywords[0].treeNext
+    while (nextSibling != null) {
+        if (nextSibling.elementType == DBMLTokenTypes.IDENTIFIER) {
+            return nextSibling
+        }
+        nextSibling = nextSibling.treeNext
+    }
+    return null
+}
+
 class DBMLTableDecl(node: ASTNode) : DBMLStatement(node), DBMLNamedElement {
     override fun getName(): String? {
-        val keywords = node.getChildren(TokenSet.create(DBMLTokenTypes.KEYWORD))
-        if (keywords.isEmpty()) return null
-        
-        var nextSibling: ASTNode? = keywords[0].treeNext
-        while (nextSibling != null) {
-            if (nextSibling.elementType == DBMLTokenTypes.IDENTIFIER) {
-                return nextSibling.text
-            }
-            nextSibling = nextSibling.treeNext
-        }
-        return null
+        return node.findNamedIdentifierAfterKeyword()?.text
     }
 
     override fun setName(name: String): PsiElement {
@@ -32,18 +38,12 @@ class DBMLTableDecl(node: ASTNode) : DBMLStatement(node), DBMLNamedElement {
         return findIdentifierNode()?.psi
     }
 
-    private fun findIdentifierNode(): ASTNode? {
-        val keywords = node.getChildren(TokenSet.create(DBMLTokenTypes.KEYWORD))
-        if (keywords.isEmpty()) return null
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
 
-        var nextSibling: ASTNode? = keywords[0].treeNext
-        while (nextSibling != null) {
-            if (nextSibling.elementType == DBMLTokenTypes.IDENTIFIER) {
-                return nextSibling
-            }
-            nextSibling = nextSibling.treeNext
-        }
-        return null
+    private fun findIdentifierNode(): ASTNode? {
+        return node.findNamedIdentifierAfterKeyword()
     }
 }
 
@@ -64,6 +64,10 @@ class DBMLColumnDef(node: ASTNode) : DBMLStatement(node), DBMLNamedElement {
         val columnName = PsiTreeUtil.findChildOfType(this, DBMLColumnName::class.java) ?: return null
         return columnName.node.findChildByType(DBMLTokenTypes.IDENTIFIER)?.psi
     }
+
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
 }
 
 class DBMLColumnName(node: ASTNode) : DBMLStatement(node)
@@ -74,17 +78,7 @@ class DBMLColumnAttrList(node: ASTNode) : DBMLStatement(node)
 
 class DBMLEnumDecl(node: ASTNode) : DBMLStatement(node), DBMLNamedElement {
     override fun getName(): String? {
-        val keywords = node.getChildren(TokenSet.create(DBMLTokenTypes.KEYWORD))
-        if (keywords.isEmpty()) return null
-        
-        var nextSibling: ASTNode? = keywords[0].treeNext
-        while (nextSibling != null) {
-            if (nextSibling.elementType == DBMLTokenTypes.IDENTIFIER) {
-                return nextSibling.text
-            }
-            nextSibling = nextSibling.treeNext
-        }
-        return null
+        return node.findNamedIdentifierAfterKeyword()?.text
     }
 
     override fun setName(name: String): PsiElement {
@@ -96,26 +90,46 @@ class DBMLEnumDecl(node: ASTNode) : DBMLStatement(node), DBMLNamedElement {
         return findIdentifierNode()?.psi
     }
 
-    private fun findIdentifierNode(): ASTNode? {
-        val keywords = node.getChildren(TokenSet.create(DBMLTokenTypes.KEYWORD))
-        if (keywords.isEmpty()) return null
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
 
-        var nextSibling: ASTNode? = keywords[0].treeNext
-        while (nextSibling != null) {
-            if (nextSibling.elementType == DBMLTokenTypes.IDENTIFIER) {
-                return nextSibling
-            }
-            nextSibling = nextSibling.treeNext
-        }
-        return null
+    private fun findIdentifierNode(): ASTNode? {
+        return node.findNamedIdentifierAfterKeyword()
     }
 }
 
 class DBMLRefDecl(node: ASTNode) : DBMLStatement(node)
 
-class DBMLProjectDecl(node: ASTNode) : DBMLStatement(node)
+class DBMLProjectDecl(node: ASTNode) : DBMLStatement(node), DBMLNamedElement {
+    override fun getName(): String? = node.findNamedIdentifierAfterKeyword()?.text
 
-class DBMLTableGroupDecl(node: ASTNode) : DBMLStatement(node)
+    override fun setName(name: String): PsiElement {
+        val identifierNode = node.findNamedIdentifierAfterKeyword() ?: return this
+        return DBMLElementFactory.replaceIdentifier(this, identifierNode, name)
+    }
+
+    override fun getNameIdentifier(): PsiElement? = node.findNamedIdentifierAfterKeyword()?.psi
+
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
+}
+
+class DBMLTableGroupDecl(node: ASTNode) : DBMLStatement(node), DBMLNamedElement {
+    override fun getName(): String? = node.findNamedIdentifierAfterKeyword()?.text
+
+    override fun setName(name: String): PsiElement {
+        val identifierNode = node.findNamedIdentifierAfterKeyword() ?: return this
+        return DBMLElementFactory.replaceIdentifier(this, identifierNode, name)
+    }
+
+    override fun getNameIdentifier(): PsiElement? = node.findNamedIdentifierAfterKeyword()?.psi
+
+    override fun getTextOffset(): Int {
+        return nameIdentifier?.textOffset ?: super.getTextOffset()
+    }
+}
 
 class DBMLNoteDecl(node: ASTNode) : DBMLStatement(node)
 
@@ -126,6 +140,16 @@ class DBMLIndexesBlock(node: ASTNode) : DBMLStatement(node)
 class DBMLIndexDef(node: ASTNode) : DBMLStatement(node)
 
 class DBMLPrimaryKeyBlock(node: ASTNode) : DBMLStatement(node)
+
+class DBMLTableRef(node: ASTNode) : DBMLStatement(node) {
+    override fun getReference(): PsiReference {
+        return com.github.kangwooc.dbmlplugin.lang.reference.DBMLTableReference(this, TextRange(0, textLength))
+    }
+
+    override fun getReferences(): Array<PsiReference> {
+        return arrayOf(reference)
+    }
+}
 
 class DBMLUnknownStatement(node: ASTNode) : DBMLStatement(node)
 
@@ -144,5 +168,3 @@ object DBMLElementFactory {
         return element
     }
 }
-
-

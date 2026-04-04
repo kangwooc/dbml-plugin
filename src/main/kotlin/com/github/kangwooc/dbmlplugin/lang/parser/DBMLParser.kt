@@ -26,7 +26,7 @@ class DBMLParser : PsiParser {
             when (tokenText) {
                 "table", "tablepartial" -> parseTableDecl(builder)
                 "enum" -> parseBlockLikeStatement(builder, DBMLElementTypes.ENUM_DECL)
-                "ref" -> parseBlockOrInlineStatement(builder, DBMLElementTypes.REF_DECL)
+                "ref" -> parseRefDecl(builder)
                 "project" -> parseBlockLikeStatement(builder, DBMLElementTypes.PROJECT_DECL)
                 "tablegroup" -> parseBlockLikeStatement(builder, DBMLElementTypes.TABLEGROUP_DECL)
                 "note", "notes" -> parseBlockOrInlineStatement(builder, DBMLElementTypes.NOTE_DECL)
@@ -158,6 +158,39 @@ class DBMLParser : PsiParser {
 
         consumeInlineStatement(builder)
         marker.done(DBMLElementTypes.NOTE_BLOCK)
+    }
+
+    private fun parseRefDecl(builder: PsiBuilder) {
+        val marker = builder.mark()
+        builder.advanceLexer() // ref
+        var bracketDepth = 0
+
+        while (!builder.eof()) {
+            if (builder.tokenType == DBMLTokenTypes.BRACKET) {
+                when (builder.tokenText) {
+                    "[" -> bracketDepth++
+                    "]" -> bracketDepth = (bracketDepth - 1).coerceAtLeast(0)
+                }
+                builder.advanceLexer()
+                continue
+            }
+            if (bracketDepth == 0 && currentKeyword(builder) in TOP_LEVEL_STATEMENT_KEYWORDS) {
+                marker.done(DBMLElementTypes.REF_DECL)
+                return
+            }
+            if (isStatementTerminator(builder)) {
+                consumeStatementTail(builder)
+                marker.done(DBMLElementTypes.REF_DECL)
+                return
+            }
+            if (builder.tokenType == DBMLTokenTypes.IDENTIFIER && isTableReferenceStart(builder)) {
+                parseTableRef(builder)
+                continue
+            }
+            builder.advanceLexer()
+        }
+
+        marker.done(DBMLElementTypes.REF_DECL)
     }
 
     private fun parseBlockLikeStatement(builder: PsiBuilder, elementType: IElementType) {
@@ -313,7 +346,52 @@ class DBMLParser : PsiParser {
         skipTrivia(builder)
         if (builder.tokenType != DBMLTokenTypes.BRACKET || builder.tokenText != "[") return
         val marker = builder.mark()
-        consumeBracketList(builder)
+        builder.advanceLexer() // [
+
+        var depth = 1
+        var pendingRefKeyword = false
+        var inRefClause = false
+
+        while (!builder.eof() && depth > 0) {
+            val tokenType = builder.tokenType
+            val tokenText = builder.tokenText
+
+            if (depth == 1) {
+                when {
+                    tokenType == DBMLTokenTypes.KEYWORD && tokenText.equals("ref", ignoreCase = true) -> {
+                        pendingRefKeyword = true
+                    }
+                    pendingRefKeyword && tokenType == DBMLTokenTypes.OPERATOR && tokenText == ":" -> {
+                        inRefClause = true
+                        pendingRefKeyword = false
+                    }
+                    tokenType == DBMLTokenTypes.COMMA -> {
+                        inRefClause = false
+                        pendingRefKeyword = false
+                    }
+                    inRefClause && tokenType == DBMLTokenTypes.IDENTIFIER && isTableReferenceStart(builder) -> {
+                        parseTableRef(builder)
+                        continue
+                    }
+                    tokenType != TokenType.WHITE_SPACE && tokenType != DBMLTokenTypes.COMMENT -> {
+                        pendingRefKeyword = false
+                    }
+                }
+            }
+
+            if (tokenType == DBMLTokenTypes.BRACKET) {
+                if (tokenText == "[") depth++
+                if (tokenText == "]") {
+                    depth--
+                    if (depth == 0) {
+                        builder.advanceLexer()
+                        break
+                    }
+                }
+            }
+            builder.advanceLexer()
+        }
+
         marker.done(DBMLElementTypes.COLUMN_ATTR_LIST)
     }
 
@@ -330,18 +408,40 @@ class DBMLParser : PsiParser {
         return keyword
     }
 
-    private fun consumeBracketList(builder: PsiBuilder) {
-        if (builder.tokenType != DBMLTokenTypes.BRACKET || builder.tokenText != "[") return
+    private fun isTableReferenceStart(builder: PsiBuilder): Boolean {
+        if (builder.tokenType != DBMLTokenTypes.IDENTIFIER) return false
+
+        val marker = builder.mark()
         builder.advanceLexer()
-        var depth = 1
-        while (!builder.eof() && depth > 0) {
-            if (builder.tokenType == DBMLTokenTypes.BRACKET) {
-                val bracket = builder.tokenText
-                if (bracket == "[") depth++
-                if (bracket == "]") depth--
-            }
+        skipTrivia(builder)
+        val isTableReference = if (builder.tokenType == DBMLTokenTypes.DOT && builder.tokenText == ".") {
             builder.advanceLexer()
+            skipTrivia(builder)
+            builder.tokenType == DBMLTokenTypes.IDENTIFIER
+        } else {
+            false
         }
+        marker.rollbackTo()
+        return isTableReference
+    }
+
+    private fun parseTableRef(builder: PsiBuilder) {
+        val marker = builder.mark()
+        builder.advanceLexer()
+        marker.done(DBMLElementTypes.TABLE_REF)
+    }
+
+    private companion object {
+        private val TOP_LEVEL_STATEMENT_KEYWORDS = setOf(
+            "table",
+            "tablepartial",
+            "enum",
+            "ref",
+            "project",
+            "tablegroup",
+            "note",
+            "notes"
+        )
     }
 }
 
